@@ -21,7 +21,9 @@
                     @foreach (var item in Model.Artists)
                     {
                         <div class="col-md-8 themed-grid-col">
-                            @item.FirstName @item.LastName
+                            <a asp-page="/ViewArtist" asp-route-id="@item.ArtistId">
+                                @item.FirstName @item.LastName
+                            </a>
                         </div>
                         <div class="col-md-4 themed-grid-col">
                             @item.BirthDay?.ToString("yyyy-MM-dd")
