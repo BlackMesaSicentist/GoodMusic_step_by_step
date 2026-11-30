@@ -13,25 +13,42 @@ namespace AppRazor.Pages
         public List<IArtist> Artists { get; set; }
         public int NrOfArtists { get; set; }
 
+        //Pagination
+        public int NrOfPages { get; set; }
+        public int PageSize { get; } = 10;
+
+        public int ThisPageNr { get; set; } = 0;
+        public int PrevPageNr { get; set; } = 0;
+        public int NextPageNr { get; set; } = 0;
+        public int NrVisiblePages { get; set; } = 0;
+
+
         public ListOfArtistsModel(IArtistsService service, ILogger<ListOfArtistsModel> logger)
         {
             _service = service;
             _logger = logger;
         }
 
-        public async Task<IActionResult> OnGetAsync()
+        public async Task<IActionResult> OnGetAsync(int pagenr)
         {
-            //Single
-            var _resp = await _service.ReadArtistsAsync(UseSeeds, true, null, 0, 1);
+            ThisPageNr = pagenr;
+
+        var _resp = await _service.ReadArtistsAsync(UseSeeds, true, null, ThisPageNr, PageSize);
             Artists = _resp.PageItems;
             NrOfArtists = _resp.DbItemsCount;
 
-            //Multi
-            _resp = await _service.ReadArtistsAsync(UseSeeds, true, null, 0, NrOfArtists);
-            Artists = _resp.PageItems;
-            NrOfArtists = _resp.DbItemsCount;
+            UpdatePagination(_resp.DbItemsCount);
 
             return Page();
+        }
+
+        private void UpdatePagination(int nrOfItems)
+        {
+            //Pagination
+            NrOfPages = (int)Math.Ceiling((double)nrOfItems / PageSize);
+            PrevPageNr = Math.Max(0, ThisPageNr - 1);
+            NextPageNr = Math.Min(NrOfPages -1, ThisPageNr + 1);
+            NrVisiblePages = Math.Min(10, NrOfPages);
         }
     }
 }
