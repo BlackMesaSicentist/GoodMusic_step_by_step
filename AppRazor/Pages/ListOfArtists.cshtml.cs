@@ -22,6 +22,10 @@ namespace AppRazor.Pages
         public int NextPageNr { get; set; } = 0;
         public int NrVisiblePages { get; set; } = 0;
 
+        //ModelBinding for the form
+        [BindProperty] 
+        public string SearchFilter { get; set; } = null;
+
 
         public ListOfArtistsModel(IArtistsService service, ILogger<ListOfArtistsModel> logger)
         {
@@ -29,11 +33,23 @@ namespace AppRazor.Pages
             _logger = logger;
         }
 
-        public async Task<IActionResult> OnGetAsync(int pagenr)
+        public async Task<IActionResult> OnGetAsync(int pagenr, string search)
         {
             ThisPageNr = pagenr;
+            SearchFilter = search;
 
-        var _resp = await _service.ReadArtistsAsync(UseSeeds, true, null, ThisPageNr, PageSize);
+            var _resp = await _service.ReadArtistsAsync(UseSeeds, true, SearchFilter, ThisPageNr, PageSize);
+            Artists = _resp.PageItems;
+            NrOfArtists = _resp.DbItemsCount;
+
+            UpdatePagination(_resp.DbItemsCount);
+
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostSearchAsync()
+        {
+            var _resp = await _service.ReadArtistsAsync(UseSeeds, true, SearchFilter, ThisPageNr, PageSize);
             Artists = _resp.PageItems;
             NrOfArtists = _resp.DbItemsCount;
 

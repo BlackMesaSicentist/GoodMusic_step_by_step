@@ -1,57 +1,74 @@
 ﻿@page
-@model AppRazor.Pages.ListOfArtistsModel
+@model ListOfArtistsModel
 @{
     ViewData["Title"] = "List artists";
 }
+<!-- Page List of artists -->
 <div class="container px-4 py-4" id="list-of-artists">
-    <h2 class="pb-2 border-bottom">List of artists</h2>
+    <h2 class="pb-2 border-bottom">List of Artists</h2>
 
-    <p>Below are some of the worlds most famous artists.</p>
+    <p>Below are the artists in the database.</p>
+    <p>The database contains @Model.NrOfArtists artists with the search criteria</p>
 
-    <div class="row row-cols-1 row-cols-lg-4 align-items-stretch g-4 py-5">
-        <div class="col-md-7 col-lg-10">
-            <div class="row mb-2 text-center">
-                <div class="col-md-12 themed-grid-head-col">Artists</div>
-            </div>
+    <form method="post" class="needs-validation" novalidate>
+        <div class="row row-cols-1 row-cols-lg-4 align-items-stretch g-4 py-5">
+            <div class="col-md-7 col-lg-10">
+                <div class="row mb-2 text-center">
+                    <!-- Search filter-->
+                    <div class="row mb-2 text-center">
+                        <div class="col-md-6 ">
+                            <input asp-for="SearchFilter" class="form-control" type="search" placeholder="Search" aria-label="Search">
+                        </div>
+                        <div class="col-md-2 ">
+                            <button asp-page-handler="Search" class="btn btn-outline-success" type="submit">Search</button>
+                        </div>
+                    </div>
+                </div>
 
-            <div class="row mb-2 text-center">
+                <div class="row mb-2 text-center">
+                    <div class="col-md-8 themed-grid-head-col">Name</div>
+                    <div class="col-md-4 themed-grid-head-col">Birthday</div>
+                </div>
 
-                @if (Model.Artists is not null)
-                {
-                    @foreach (var item in Model.Artists)
+                <div class="row mb-2 text-center">
+
+                    @if (Model.Artists is not null)
                     {
-                        <div class="col-md-8 themed-grid-col">
-                            <a asp-page="/ViewArtist" asp-route-id="@item.ArtistId">
-                                @item.FirstName @item.LastName
-                            </a>
-                        </div>
-                        <div class="col-md-4 themed-grid-col">
-                            @item.BirthDay?.ToString("yyyy-MM-dd")
-                        </div>
+                        @foreach (var item in Model.Artists)
+                        {
+                            <div class="col-md-8 themed-grid-col">
+                                <a asp-page="/ViewArtist" asp-route-id="@item.ArtistId">
+                                    @item.FirstName @item.LastName
+                                </a>
+                            </div>
+                            <div class="col-md-4 themed-grid-col">
+                                @item.BirthDay?.ToString("yyyy-MM-dd")
+                            </div>
+                        }
+                        <nav aria-label="Standard pagination example">
+                            <ul class="pagination">
+                                <li class="page-item">
+                                    <a class="page-link" asp-page="/ListOfArtists" asp-route-pagenr="@Model.PrevPageNr" asp-route-search="@Model.SearchFilter" aria-label="Previous">
+                                        <span aria-hidden="true">&laquo;</span>
+                                    </a>
+                                </li>
+                                @for (int i = 0; i < Model.NrVisiblePages; i++)
+                                {
+                                    <li class="page-item">
+                                        <a class="page-link" asp-page="/ListOfArtists" asp-route-pagenr="@i" asp-route-search="@Model.SearchFilter">@(i + 1)</a>
+                                    </li>
+                                }
+                                <li class="page-item">
+                                    <a class="page-link" asp-page="/ListOfArtists" asp-route-pagenr="@Model.NextPageNr" asp-route-search="@Model.SearchFilter" aria-label="Next">
+                                        <span aria-hidden="true">&raquo;</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
                     }
 
-                    <nav aria-label="Standard pagination example">
-                        <ul class="pagination">
-                            <li class="page-item">
-                                <a class="page-link" asp-page="/ListOfArtists" asp-route-pagenr="@Model.PrevPageNr" aria-label="Previous">
-                                    <span aria-hidden="true">&laquo;</span>
-                                </a>
-                            </li>
-                            @for (int i = 0; i < Model.NrVisiblePages; i++)
-                            {
-                                <li class="page-item">
-                                    <a class="page-link" asp-page="/ListOfArtists" asp-route-pagenr="@i">@(i + 1)</a>
-                                </li>
-                            }
-                            <li class="page-item">
-                                <a class="page-link" asp-page="/ListOfArtists" asp-route-pagenr="@Model.NextPageNr" aria-label="Next">
-                                    <span aria-hidden="true">&raquo;</span>
-                                </a>
-                            </li>
-                        </ul>
-                    </nav>
-                }
+                </div>
             </div>
         </div>
-    </div>
+    </form>
 </div>
