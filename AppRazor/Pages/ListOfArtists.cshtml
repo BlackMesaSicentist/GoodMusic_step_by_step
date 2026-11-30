@@ -1,0 +1,32 @@
+﻿@page
+@model AppRazor.Pages.ListOfArtistsModel
+@{
+    ViewData["Title"] = "List artists";
+}
+<div class="container px-4 py-4" id="list-of-artists">
+    <h2 class="pb-2 border-bottom">List of artists</h2>
+
+    <p>Below are some of the worlds most famous artists.</p>
+
+    <div class="row row-cols-1 row-cols-lg-4 align-items-stretch g-4 py-5">
+        <div class="col-md-7 col-lg-10">
+            <div class="row mb-2 text-center">
+                <div class="col-md-12 themed-grid-head-col">Artists</div>
+            </div>
+
+            <div class="row mb-2 text-center">
+
+                @if (Model.Artists is not null)
+                {
+                    @foreach (var item in Model.Artists)
+                    {
+                        <div class="col-md-12 themed-grid-col">
+                            @item.FirstName @item.LastName @item.BirthDay
+                        </div>
+                    }
+                }
+
+            </div>
+        </div>
+    </div>
+</div>
