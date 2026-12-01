@@ -1,11 +1,12 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-
+using Models;
 using Models.Interfaces;
 using Services;
 
 namespace AppRazor.Pages
 {
+    public enum MusicGenres { Rock, Blues, Jazz, Metal}
     public class ListOfGroupsModel : PageModel
     {
         readonly IMusicGroupsService _service = null;
@@ -28,17 +29,25 @@ namespace AppRazor.Pages
         public int NrVisiblePages { get; set; } = 0;
 
         //ModelBinding for the form
+        //[BindProperty]
+        //public string SearchFilter { get; set; } = null;
+
         [BindProperty]
-        public string SearchFilter { get; set; } = null;
+        public MusicGenres? SelectedGenre1 { get; set; } = null; //drop-down
+        //[BindProperty]
+        //public MusicGenres? SelectedGenre2 { get; set; } = null; //radio buttons
+        //[BindProperty]
+        //public List<MusicGenres> SelectedGenre3 { get; set; } = new List<MusicGenres>();
 
         //will execute on a Get request
-        public async Task<IActionResult> OnGetAsync(int pagenr, string search)
+        public async Task<IActionResult> OnGetAsync(int pagenr, MusicGenres? genre)
         {   
             ThisPageNr = pagenr;
-            SearchFilter = search;
+            SelectedGenre1 = genre;
+            //SearchFilter = search;
 
             //Use the Service
-            var resp = await _service.ReadMusicGroupsAsync(UseSeeds, false, SearchFilter, ThisPageNr, PageSize);
+            var resp = await _service.ReadMusicGroupsAsync(UseSeeds, false, SelectedGenre1.ToString(), ThisPageNr, PageSize);
             MusicGroups = resp.PageItems;
             NrOfGroups = resp.DbItemsCount;
 
@@ -60,7 +69,7 @@ namespace AppRazor.Pages
         public async Task<IActionResult> OnPostSearchAsync()
         {
             //Use the Service
-            var resp = await _service.ReadMusicGroupsAsync(UseSeeds, false, SearchFilter, ThisPageNr, PageSize);
+            var resp = await _service.ReadMusicGroupsAsync(UseSeeds, false, SelectedGenre1?.ToString(), ThisPageNr, PageSize);
             MusicGroups = resp.PageItems;
             NrOfGroups = resp.DbItemsCount;
 
