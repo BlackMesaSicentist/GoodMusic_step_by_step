@@ -14,6 +14,8 @@ namespace AppRazor.Pages
     {
         //Just like for WebApi
         readonly IMusicGroupsService _mg_service = null;
+        readonly IAlbumsService _alb_service = null;
+        readonly IArtistsService _art_service = null;
         readonly ILogger<EditGroupModel> _logger = null;
 
         //InputModel (IM) is locally declared classes that contains ONLY the properties of the Model
@@ -56,6 +58,24 @@ namespace AppRazor.Pages
                 PageHeader = "Create a new a music group";
             }
 
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostDeleteArtistAsync(Guid artistId)
+        {
+            //Delete in the database
+            await _art_service.DeleteArtistAsync(artistId);
+
+            await ReloadListsAsync();
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostDeleteAlbumAsync(Guid albumId)
+        {
+            //Delete in the database
+            await _alb_service.DeleteAlbumAsync(albumId);
+
+            await ReloadListsAsync();
             return Page();
         }
 
@@ -110,11 +130,25 @@ namespace AppRazor.Pages
         }
         #endregion
 
+        #region Reload lists
+        //Artists and albums are deleted in the database at once. Read them again so the page shows what is left.
+        //The other fields of MusicGroupInput (name, genre, year) are kept, they may have unsaved edits.
+        private async Task ReloadListsAsync()
+        {
+            var mg = await _mg_service.ReadMusicGroupAsync(MusicGroupInput.MusicGroupId, false);
+            MusicGroupInput.Artists = mg.Item.Artists?.Select(a => new ArtistIM(a)).ToList() ?? new List<ArtistIM>();
+            MusicGroupInput.Albums = mg.Item.Albums?.Select(a => new AlbumIM(a)).ToList() ?? new List<AlbumIM>();
+        }
+        #endregion
+
         #region Constructors
         //Inject services just like in WebApi
-        public EditGroupModel(IMusicGroupsService mg_service, ILogger<EditGroupModel> logger)
+        public EditGroupModel(IMusicGroupsService mg_service, IAlbumsService alb_service,
+                              IArtistsService art_service, ILogger<EditGroupModel> logger)
         {
             _mg_service = mg_service;
+            _alb_service = alb_service;
+            _art_service = art_service;
             _logger = logger;
         }
         #endregion

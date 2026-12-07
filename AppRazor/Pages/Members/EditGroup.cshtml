@@ -68,6 +68,9 @@
                 <div class="row g-1">
                     <h3 class="pb-2">Artists</h3>
 
+                    <!-- This is where the id of the selected artist will be stored -->
+                    <input type="hidden" name="artistId" data-seido-selected-item-id-target />
+
                     <div class="row mb-2 text-center">
                         <div class="col-md-10 themed-grid-head-col">Name</div>
                         <div class="col-md-2 themed-grid-head-col"></div>
@@ -84,16 +87,45 @@
 
                             <div class="col-md-10 themed-grid-col">@Model.MusicGroupInput.Artists[k].FirstName @Model.MusicGroupInput.Artists[k].LastName</div>
                             <div class="col-md-2 themed-grid-col">
-                                <!-- Empty buttons, to be implemented in an exercise -->
+                                <!-- Empty button, to be implemented in an exercise -->
                                 <button class="btn btn-secondary btn-sm m-1" type="button">Edit</button>
-                                <button class="btn btn-danger btn-sm m-1" type="button">Del</button>
+
+                                <!-- Button to trigger modal confirmation, the modal is in the form tag below -->
+                                <button class="btn btn-danger btn-sm m-1" type="button"
+                                        data-bs-toggle="modal" data-bs-target="#delArtistModal"
+                                        data-seido-modal-body="@Model.MusicGroupInput.Artists[k].FirstName @Model.MusicGroupInput.Artists[k].LastName is about to be deleted."
+                                        data-seido-selected-item-id="@Model.MusicGroupInput.Artists[k].ArtistId">
+                                    Del
+                                </button>
                             </div>
                         </div>
                     }
+
+                    <!-- Modal in the form tag -->
+                    <div class="modal fade" id="delArtistModal" tabindex="-1" aria-labelledby="delArtistModalLabel" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title text-danger" id="delArtistModalLabel">Confirm deletion</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    Hello from modal
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" asp-page-handler="DeleteArtist" class="btn btn-primary btn-danger">Ok</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="row g-1">
                     <h3 class="pb-2">Albums</h3>
+
+                    <!-- This is where the id of the selected album will be stored -->
+                    <input type="hidden" name="albumId" data-seido-selected-item-id-target />
 
                     <div class="row mb-2 text-center">
                         <div class="col-md-8 themed-grid-head-col">Name</div>
@@ -113,12 +145,38 @@
                             <div class="col-md-8 themed-grid-col">@Model.MusicGroupInput.Albums[k].AlbumName</div>
                             <div class="col-md-2 themed-grid-col">@Model.MusicGroupInput.Albums[k].ReleaseYear</div>
                             <div class="col-md-2 themed-grid-col">
-                                <!-- Empty buttons, to be implemented in an exercise -->
+                                <!-- Empty button, to be implemented in an exercise -->
                                 <button class="btn btn-secondary btn-sm m-1" type="button">Edit</button>
-                                <button class="btn btn-danger btn-sm m-1" type="button">Del</button>
+
+                                <!-- Button to trigger modal confirmation, the modal is in the form tag below -->
+                                <button class="btn btn-danger btn-sm m-1" type="button"
+                                        data-bs-toggle="modal" data-bs-target="#delAlbumModal"
+                                        data-seido-modal-body="@Model.MusicGroupInput.Albums[k].AlbumName is about to be deleted."
+                                        data-seido-selected-item-id="@Model.MusicGroupInput.Albums[k].AlbumId">
+                                    Del
+                                </button>
                             </div>
                         </div>
                     }
+
+                    <!-- Modal in the form tag -->
+                    <div class="modal fade" id="delAlbumModal" tabindex="-1" aria-labelledby="delAlbumModalLabel" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title text-danger" id="delAlbumModalLabel">Confirm deletion</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    Hello from modal
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                    <button type="submit" asp-page-handler="DeleteAlbum" class="btn btn-primary btn-danger">Ok</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
             </div>

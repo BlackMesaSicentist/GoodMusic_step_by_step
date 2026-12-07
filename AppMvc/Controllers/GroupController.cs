@@ -15,12 +15,16 @@ public class GroupController : Controller
 {
     //Just like for WebApi
     readonly IMusicGroupsService _mg_service = null;
+    readonly IAlbumsService _alb_service = null;
+    readonly IArtistsService _art_service = null;
     readonly ILogger<GroupController> _logger = null;
 
     //Inject services just like in WebApi
-    public GroupController(IMusicGroupsService mg_service, ILogger<GroupController> logger)
+    public GroupController(IMusicGroupsService mg_service, IAlbumsService alb_service, IArtistsService art_service, ILogger<GroupController> logger)
     {
         _mg_service = mg_service;
+        _alb_service = alb_service;
+        _art_service = art_service;
         _logger = logger;
     }
 
@@ -134,6 +138,28 @@ public class GroupController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteArtist(Guid artistId, EditGroup vm)
+    {
+        //Delete in the database
+        await _art_service.DeleteArtistAsync(artistId);
+
+        await ReloadListsAsync(vm);
+        return View("EditGroup", vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteAlbum(Guid albumId, EditGroup vm)
+    {
+        //Delete in the database
+        await _alb_service.DeleteAlbumAsync(albumId);
+
+        await ReloadListsAsync(vm);
+        return View("EditGroup", vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Undo(EditGroup vm)
     {
         //Reload Music group from Database
@@ -192,5 +218,16 @@ public class GroupController : Controller
     {
         return View(new Error { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
     }
+
+    #region Reload lists
+    //Artists and albums are deleted in the database at once. Read them again so the page shows what is left.
+    //The other fields of MusicGroupInput (name, genre, year) are kept, they may have unsaved edits.
+    private async Task ReloadListsAsync(EditGroup vm)
+    {
+        var mg = await _mg_service.ReadMusicGroupAsync(vm.MusicGroupInput.MusicGroupId, false);
+        vm.MusicGroupInput.Artists = mg.Item.Artists?.Select(a => new EditGroup.ArtistIM(a)).ToList() ?? new List<EditGroup.ArtistIM>();
+        vm.MusicGroupInput.Albums = mg.Item.Albums?.Select(a => new EditGroup.AlbumIM(a)).ToList() ?? new List<EditGroup.AlbumIM>();
+    }
+    #endregion
 }
 

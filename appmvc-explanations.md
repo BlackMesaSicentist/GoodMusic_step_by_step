@@ -8,7 +8,7 @@ This document describes the code as it is in branch **`12-edit-list-item`**, wit
 ## 1. This branch: Editing and creating a music group with the InputModel pattern (compared with `11-del-list-item`)
 
 ### Purpose
-Until now the list pages could show and delete groups. This branch adds **one page that both edits an existing group and creates a new one** – `EditGroup`. The user can change the group's name, genre and established year, and sees the group's **artists** and **albums** as simple read-only lists. Each list row has **Edit** and **Del** buttons that are deliberately empty placeholders – they are implemented in later exercises. Nothing is written to the database until the user presses **Save**, and Save only writes the group's own fields. The page is built on the **InputModel pattern**: the whole editable state lives in the form and is posted back and forth, and the server only touches the database at the very end.
+Until now the list pages could show and delete groups. This branch adds **one page that both edits an existing group and creates a new one** – `EditGroup`. The user can change the group's name, genre and established year, and sees the group's **artists** and **albums** as lists. Each list row has an **Edit** button, which is a deliberately empty placeholder for a later exercise, and a **Del** button that deletes the artist or album after a modal confirmation (see *Deleting an artist or album* below). Nothing about the group's own fields is written to the database until the user presses **Save**, and Save only writes the group's own fields. The page is built on the **InputModel pattern**: the whole editable state lives in the form and is posted back and forth, and the server only touches the database at the very end.
 
 ### Differences at a glance
 
@@ -81,7 +81,12 @@ GET /Group/EditGroup/<guid>   or   /Group/EditGroup  (no id = create)
 Both POST actions carry `[HttpPost] [ValidateAntiForgeryToken]`; the form tag helper adds the token, and a POST without it is rejected with `400`.
 
 ### The artist and album lists
-Under the group fields the page shows two lists, *Artists* (name) and *Albums* (name, release year). Each row has an **Edit** and a **Del** button, both `type="button"` with no handler, so pressing them does nothing. They are placeholders for later exercises. The rows carry the artist/album values in hidden fields so that the lists survive a re-render after a failed validation on *Save*.
+Under the group fields the page shows two lists, *Artists* (name) and *Albums* (name, release year). Each row has an **Edit** button (`type="button"` with no handler, a placeholder for a later exercise) and a **Del** button. The rows carry the artist/album values in hidden fields so that the lists survive a re-render after a failed validation on *Save*.
+
+### Deleting an artist or album
+The **Del** buttons use the same pattern as the delete in the list of groups: the button (`type="button"`) opens a Bootstrap modal and carries `data-seido-modal-body` (the text, e.g. *"Freddie Mercury is about to be deleted."*) and `data-seido-selected-item-id` (the id). `select-list-items.js` copies the id into the hidden inputs `artistId` and `albumId` (both are filled, each action reads only its own), and `modals.js` writes the text into the modal. There are two modals, `delArtistModal` and `delAlbumModal`, both inside the `<form>`; their **Ok** button posts to `Group/DeleteArtist` or `Group/DeleteAlbum`.
+
+The actions `DeleteArtist(Guid artistId, EditGroup vm)` and `DeleteAlbum(Guid albumId, EditGroup vm)` delete **in the database at once** with `IArtistsService` / `IAlbumsService`, read the group again, replace `vm.MusicGroupInput.Artists` and `Albums` with what is left (private `ReloadListsAsync`) and return `View("EditGroup", vm)`. There is no redirect, so unsaved edits of the group's name, genre and year stay in the form. `ModelState.Clear()` is not needed: the hidden inputs of the rows have an explicit `value="@Model.…"`, which wins over ModelState. **Undo** cannot bring a deleted item back. Deleting an id that no longer exists throws (HTTP 500).
 
 ### The actions in detail
 
@@ -109,7 +114,7 @@ await _mg_service.UpdateMusicGroupAsync(new MusicGroupCUdto(mg));
 
 return Inserted ? RedirectToAction("ListOfGroups") : RedirectToAction("ViewGroup", new { id = vm.MusicGroupInput.MusicGroupId });
 ```
-- Only the group's own fields are saved. Artists and albums are never touched.
+- Only the group's own fields are saved by Save. Artists and albums are deleted separately (see above), never created or updated.
 - A successful Save ends with a redirect (Post/Redirect/Get): after *creating*, to the list; after *editing*, to the group's detail page.
 
 ### Known limitations
@@ -121,7 +126,7 @@ return Inserted ? RedirectToAction("ListOfGroups") : RedirectToAction("ViewGroup
 
 ### Trying it
 1. Open **Famous groups** and click **Edit** on a row (or the pencil icon on a group's detail page).
-2. Change the name, genre or year. The artists and albums are listed, and their **Edit** and **Del** buttons do nothing yet.
+2. Change the name, genre or year. The artists and albums are listed. Press **Del** on one, confirm with **Ok**, and it is deleted at once while your unsaved edits stay; **Edit** does nothing yet.
 3. Press the **save** icon in the heading: you are returned to the group's detail page with the changes. Press the **undo** icon instead to discard the unsaved changes.
 4. Press **New** in the list header to create a group: fill name, genre and year and press **save**.
 
