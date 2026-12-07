@@ -35,9 +35,9 @@ All of this is needed for the group because its page edits a group **and** shows
 
 | | `EditGroup` (music group) | `EditArtist` (this exercise) |
 |---|---|---|
-| Create or edit? | `StatusIM` in a hidden input | **`ArtistId` in the query string.** No `artistId` means create. The page model has `IsNew => !ArtistId.HasValue`. |
-| Page header | `PageHeader` in a hidden input | Decided in the `.cshtml` from `Model.IsNew`. Nothing to remember. |
-| The group of the artist | Not needed | **`MusicGroupId` in the query string.** Used when creating, and to go back to the group. |
+| Create or edit? | `StatusIM` in a hidden input | **`artistId` in the query string**, received as the handler parameter `Guid? artistId`. No `artistId` means create. The handler sets `IsNew = !artistId.HasValue`. |
+| Page header | `PageHeader` in a hidden input | Decided in the `.cshtml` from `Model.IsNew`. Nothing to remember in the form. |
+| The group of the artist | Not needed | **`musicGroupId` in the query string**, received as the handler parameter `Guid musicGroupId`. Used when creating, and to go back to the group. |
 | Input model | Properties **and** two lists | **Flat:** `FirstName`, `LastName`, `BirthDay`. |
 | Hidden inputs | `MusicGroupId`, `StatusIM`, `PageHeader` and three for every row | **None.** |
 | Validation | `IsValidPartially(keys)` | **`ModelState.IsValid`** |
@@ -52,11 +52,11 @@ The idea: **put the state in the URL, not in hidden inputs.** The URL says what 
 /Members/EditArtist?musicGroupId=<guid>&artistId=<guid>   ← edit that artist
 ```
 
-The page posts to the **same URL**, so the same two values are available in the POST, and the model binder reads them, with no hidden inputs. Compare with the **Del** pattern in `11-del-list-item`, which carried the id in a hidden input because it had to *change* when a button was clicked. Here the id does not change while the page is open.
+The page posts to the **same URL**, so the same two values are available in the POST. Both `OnGetAsync` and `OnPostAsync` take them as **handler parameters** with the same names, and the model binder fills them from the query string, with no hidden inputs. Compare with the **Del** pattern in `11-del-list-item`, which carried the id in a hidden input because it had to *change* when a button was clicked. Here the id does not change while the page is open.
 
 ## Two things to know before you start
 
-**1. `[BindProperty(SupportsGet = true)]`.** `[BindProperty]` alone binds only on POST. With `SupportsGet = true` the property is also bound from the **query string** in a GET. That is how `MusicGroupId` and `ArtistId` are filled in `OnGetAsync`.
+**1. Handler parameters.** The parameters of a handler method are bound by **name**, from the route, the query string and the form, in both GET and POST. `OnGetAsync(Guid musicGroupId, Guid? artistId)` therefore gets the values of `?musicGroupId=...&artistId=...`. A parameter that is not in the request gets its default (`Guid.Empty` and `null`). The values only live during that one request. The page needs them when it is rendered, so the handler copies them to two plain properties of the page model: `MusicGroupId` and `IsNew`.
 
 **2. A form posts to its own URL, including the query string.** This is the browser's behaviour when `<form method="post">` has no `action`. But watch out for `asp-page-handler`. The button
 
@@ -71,14 +71,14 @@ is rendered as `formaction="/Members/EditArtist?handler=Save"`. That **replaces*
 Answer these before you continue.
 
 1. Why does `EditGroup` need `StatusIM` in a hidden input, and why does `EditArtist` not?
-2. What happens if you remove `SupportsGet = true` from `MusicGroupId` and `ArtistId`?
+2. In `OnPostAsync(Guid musicGroupId, Guid? artistId)` the parameters have no value in the form, only in the query string. Why do they still get their values?
 3. A user opens `/Members/EditArtist?musicGroupId=...&artistId=...`, changes the first name and presses **save**. Which URL does the browser post to?
 
 <details>
 <summary>Answers</summary>
 
 1. After the POST the page does not know any more if it was a create or an edit, unless the GET stored it in the form. In `EditArtist` the answer is in the URL (`artistId` is there or not), and the POST goes to the same URL.
-2. The POST still works, because a `[BindProperty]` is bound on POST from the form **and the query string**. But in the GET the properties are not bound: `OnGetAsync` would see `Guid.Empty` and `null`, so it returns *400 Bad Request* (and could never read the artist).
+2. Handler parameters are bound from **all** the sources: route, query string and form. The form posts to the same URL as the page, so the query string is part of the POST. If you rename a parameter, for example to `groupId`, it no longer matches `musicGroupId` and gets the default value: `OnGetAsync` would return *400 Bad Request*.
 3. To the same URL, including `?musicGroupId=...&artistId=...`, because the form has no `action` and the button has no `asp-page-handler`.
 </details>
 
@@ -88,14 +88,13 @@ Answer these before you continue.
 
 Work in `AppRazor/Pages/Members/`. You create two new files, `EditArtist.cshtml.cs` and `EditArtist.cshtml`, and you change `EditGroup.cshtml`.
 
-## Step 1: The page model, its services and its query parameters
+## Step 1: The page model and its services
 
 Create `EditArtist.cshtml.cs`. The page model:
 
 - is called `EditArtistModel`, in the namespace `AppRazor.Pages`, and derives from `PageModel`,
 - gets `IArtistsService` and `ILogger<EditArtistModel>` injected, just like `EditGroupModel` does,
-- has the two query parameters `Guid MusicGroupId` and `Guid? ArtistId`, both with `[BindProperty(SupportsGet = true)]`,
-- has `public bool IsNew => !ArtistId.HasValue;`,
+- has the two plain properties `Guid MusicGroupId` and `bool IsNew`. They are set by the handlers and read by the page,
 - has `[BindProperty] public ArtistIM ArtistInput { get; set; }`.
 
 Leave the handlers for the next steps.
@@ -119,17 +118,9 @@ namespace AppRazor.Pages
         readonly IArtistsService _art_service = null;
         readonly ILogger<EditArtistModel> _logger = null;
 
-        //Passed in the query string, for example /Members/EditArtist?musicGroupId=...&artistId=...
-        //SupportsGet makes the model binder read them on GET as well as on POST.
-        //The form below has no action, so it posts to the same url and the query string follows along.
-        [BindProperty(SupportsGet = true)]
+        //Set by the handlers from the query string, so the page can use them
         public Guid MusicGroupId { get; set; }
-
-        //No artistId in the query string means that we create a new artist
-        [BindProperty(SupportsGet = true)]
-        public Guid? ArtistId { get; set; }
-
-        public bool IsNew => !ArtistId.HasValue;
+        public bool IsNew { get; set; }
 
         //InputModel (IM) contains ONLY the properties that are bound to the <form> tag
         [BindProperty]
@@ -217,21 +208,27 @@ public class ArtistIM
 
 ## Step 3: The GET handler
 
-Add `OnGetAsync()`. It has **no parameters**, because the query string is already bound to the properties.
+Add `OnGetAsync(Guid musicGroupId, Guid? artistId)`. The parameters are bound from the query string by name.
 
-1. If `MusicGroupId` is `Guid.Empty`, return `BadRequest("musicGroupId is required")`. Without a group the page has nowhere to go back to.
-2. If `IsNew`, set `ArtistInput` to `new ArtistIM()`.
-3. Otherwise read the artist with `_art_service.ReadArtistAsync(ArtistId.Value, false)` and set `ArtistInput = new ArtistIM(artist.Item)`.
-4. `return Page();`
+1. If `musicGroupId` is `Guid.Empty`, return `BadRequest("musicGroupId is required")`. Without a group the page has nowhere to go back to.
+2. Copy to the page model, so the page can use them: `MusicGroupId = musicGroupId;` and `IsNew = !artistId.HasValue;`.
+3. If `IsNew`, set `ArtistInput` to `new ArtistIM()`.
+4. Otherwise read the artist with `_art_service.ReadArtistAsync(artistId.Value, false)` and set `ArtistInput = new ArtistIM(artist.Item)`.
+5. `return Page();`
 
 <details>
 <summary>Solution: <code>OnGetAsync</code></summary>
 
 ```csharp
 #region HTTP Requests
-public async Task<IActionResult> OnGetAsync()
+//The handler parameters are bound from the query string, for example /Members/EditArtist?musicGroupId=...&artistId=...
+//No artistId in the query string means that we create a new artist
+public async Task<IActionResult> OnGetAsync(Guid musicGroupId, Guid? artistId)
 {
-    if (MusicGroupId == Guid.Empty) return BadRequest("musicGroupId is required");
+    if (musicGroupId == Guid.Empty) return BadRequest("musicGroupId is required");
+
+    MusicGroupId = musicGroupId;
+    IsNew = !artistId.HasValue;
 
     if (IsNew)
     {
@@ -239,7 +236,7 @@ public async Task<IActionResult> OnGetAsync()
     }
     else
     {
-        var artist = await _art_service.ReadArtistAsync(ArtistId.Value, false);
+        var artist = await _art_service.ReadArtistAsync(artistId.Value, false);
         ArtistInput = new ArtistIM(artist.Item);
     }
 
@@ -251,14 +248,14 @@ public async Task<IActionResult> OnGetAsync()
 
 ## Step 4: The POST handler
 
-Add `OnPostAsync()`. Notice the name: no `Save`. It is the only post handler of the page.
+Add `OnPostAsync(Guid musicGroupId, Guid? artistId)`. Notice the name: no `Save`. It is the only post handler of the page. It has the same two parameters as the GET handler, and they are bound from the query string of the URL that the form posts to.
 
-1. The same `MusicGroupId` check as in the GET.
+1. The same `musicGroupId` check, and the same two assignments to `MusicGroupId` and `IsNew`, as in the GET. They are needed here too: if the page is shown again because of an error, it uses them.
 2. Server side validation of the birthday. Add an error to `ModelState` if `ArtistInput.BirthDay` is after `DateTime.Today` (use the key `"ArtistInput.BirthDay"`).
 3. If `!ModelState.IsValid`, `return Page();`. Not a redirect: the page must show the errors and keep what the user typed.
 4. If `IsNew`, create: `_art_service.CreateArtistAsync(ArtistInput.CreateCUdto(MusicGroupId))`.
-5. Otherwise update: read the artist with `ReadArtistAsync(ArtistId.Value, false)`, call `ArtistInput.UpdateModel(artist)`, and send `new ArtistCUdto(artist)` to `UpdateArtistAsync`.
-6. `return RedirectToPage("/Members/EditGroup", new { id = MusicGroupId });`
+5. Otherwise update: read the artist with `ReadArtistAsync(artistId.Value, false)`, call `ArtistInput.UpdateModel(artist)`, and send `new ArtistCUdto(artist)` to `UpdateArtistAsync`.
+6. `return RedirectToPage("/Members/EditGroup", new { id = musicGroupId });`
 
 > **Why `flat: false` when reading for an update?** `new ArtistCUdto(artist)` copies the ids of the artist's music groups to `MusicGroupsId`, and `UpdateArtistAsync` **replaces** the groups of the artist with that list. With a flat read the groups are missing and the artist would be removed from all its groups. Always read the full model before an update.
 
@@ -268,10 +265,14 @@ Add `OnPostAsync()`. Notice the name: no `Save`. It is the only post handler of 
 <summary>Solution: <code>OnPostAsync</code></summary>
 
 ```csharp
-//The only post handler, so it needs no name and the save button needs no asp-page-handler
-public async Task<IActionResult> OnPostAsync()
+//The only post handler, so it needs no name and the save button needs no asp-page-handler.
+//The form has no action, so it posts to the same url and the query string follows along.
+public async Task<IActionResult> OnPostAsync(Guid musicGroupId, Guid? artistId)
 {
-    if (MusicGroupId == Guid.Empty) return BadRequest("musicGroupId is required");
+    if (musicGroupId == Guid.Empty) return BadRequest("musicGroupId is required");
+
+    MusicGroupId = musicGroupId;
+    IsNew = !artistId.HasValue;
 
     if (ArtistInput.BirthDay > DateTime.Today)
     {
@@ -290,13 +291,13 @@ public async Task<IActionResult> OnPostAsync()
     else
     {
         //Read the artist so it can be updated, non-flat to keep its music groups
-        var artist = (await _art_service.ReadArtistAsync(ArtistId.Value, false)).Item;
+        var artist = (await _art_service.ReadArtistAsync(artistId.Value, false)).Item;
 
         artist = ArtistInput.UpdateModel(artist);
         await _art_service.UpdateArtistAsync(new ArtistCUdto(artist));
     }
 
-    return RedirectToPage("/Members/EditGroup", new { id = MusicGroupId });
+    return RedirectToPage("/Members/EditGroup", new { id = musicGroupId });
 }
 ```
 
@@ -465,8 +466,8 @@ git commit -m "AppRazor: EditArtist page to create and edit an artist"
 | Symptom | Likely cause |
 |---|---|
 | After **save** you get *400 Bad Request* (`musicGroupId is required`), but the page opened fine | The save button has `asp-page-handler="Save"`. It renders a `formaction` **without the query string**. Remove `asp-page-handler` and name the handler `OnPostAsync`. |
-| **Edit** opens the page empty with the header *"Create a new artist"* | The link has no `asp-route-artistId`, or `ArtistId` does not have `SupportsGet = true`. |
-| Every **Edit** opens the page, but with *400 Bad Request* | The link has no `asp-route-musicGroupId`, or `MusicGroupId` does not have `SupportsGet = true`. |
+| **Edit** opens the page empty with the header *"Create a new artist"* | The link has no `asp-route-artistId`, or the name of the handler parameter is not exactly `artistId`. |
+| Every **Edit** opens the page, but with *400 Bad Request* | The link has no `asp-route-musicGroupId`, or the name of the handler parameter is not exactly `musicGroupId`. |
 | `NullReferenceException` when you create an artist | `MusicGroupsId` is not set in `CreateCUdto`. Its default is `null`. |
 | After editing, the artist has disappeared from its group | The artist was read with `flat: true` before the update, so `MusicGroupsId` was empty. |
 | `ArtistId must be null when creating a new object` | `CreateCUdto` copies an id. It must set `ArtistId = null`. |
@@ -487,18 +488,3 @@ git commit -m "AppRazor: EditArtist page to create and edit an artist"
 - [ ] `EditArtist` has **no** hidden inputs, no `StatusIM`, no `PageHeader`, and only one post handler, `OnPostAsync`.
 - [ ] `dotnet build GoodMusic.slnx` gives 0 errors, and the work is committed.
 
----
-
-# Extra
-
-When is the simple pattern **not** enough? Think about it and discuss:
-
-1. What if the artist page also had a **list of albums** to edit in the same form? Which of the six parts from Part 0 would you need again?
-2. Both ids are visible in the URL, and the user can change them. In this exercise it does not matter. What would you have to check in `OnPostAsync` if only the **members of a group** were allowed to edit its artists (see the security branches later in the course)?
-
-<details>
-<summary>Hints</summary>
-
-1. Hidden inputs for the rows, partial validation (`IsValidPartially`) and probably a reload of the lists when the page is shown again. The more of the form that comes from lists, the more of the `EditGroup` pattern you need.
-2. That the artist **belongs to** the group in `MusicGroupId` (and that the user may edit that group), on the server, in the POST. Never trust values that come from the URL or the form.
-</details>
