@@ -11,6 +11,7 @@
     <p>The database contains @Model.NrOfGroups music groups with the search criteria</p>
 
     <form method="post" class="needs-validation" novalidate>
+        <input type="hidden" name="pagenr" value="@Model.ThisPageNr" />   
         <label class="form-check-label" for="useSeeds">Use seeded data</label>
         <input asp-for="UseSeeds" class="form-check-input" type="checkbox" id="useSeeds">
         <div class="row row-cols-1 row-cols-lg-4 align-items-stretch g-4 py-5">
@@ -30,7 +31,10 @@
                     <!-- This is where selected item id will be stored -->
                     <input type="hidden" name="groupId" data-seido-selected-item-id-target />
 
-                    <div class="col-md-12 themed-grid-head-col">Group Name</div>
+                    <div class="col-md-10 themed-grid-head-col">Group Name</div>
+                    <div class="col-md-2 themed-grid-head-col">
+                        <button asp-page-handler="ShowSelected" class="btn btn-success btn-sm" type="submit">Show selected</button>
+                    </div>
                 </div>
 
                 <div class="row mb-2 text-center">
@@ -39,10 +43,14 @@
                         {
                             @foreach (var item in Model.MusicGroups)
                             {
-                                <div class="col-md-12 themed-grid-col">
+                                <div class="col-md-10 themed-grid-col">
                                     <a asp-page="/ViewGroup" asp-route-id="@item.MusicGroupId">
                                         @item.Name
                                     </a>
+                                </div>
+                                <div class="col-md-2 themed-grid-col">
+                                    <!-- The key of the dictionary is the id of the group, not its position in the list -->
+                                    <input asp-for="CheckedGroups[item.MusicGroupId]" class="form-check-input" />
                                 </div>
                             }
                             <nav aria-label="Standard pagination example">
@@ -72,6 +80,20 @@
             </div>
         </div>
     </form>
+    @if (Model.SelectedGroups.Count > 0)
+    {
+        <div class="row mb-2 text-center">
+            <div class="col-md-12 themed-grid-head-col">Selected music groups</div>
+        </div>
+        @foreach (var item in Model.SelectedGroups)
+        {
+            <div class="row mb-2 text-center">
+                <div class="col-md-6 themed-grid-col">@item.Name</div>
+                <div class="col-md-3 themed-grid-col">@item.Genre</div>
+                <div class="col-md-3 themed-grid-col">@item.EstablishedYear</div>
+            </div>
+        }
+    }
 </div>
 
 
