@@ -8,41 +8,39 @@ This document describes the code as it is in branch **`12-edit-list-item`**, wit
 ## 1. This branch: Editing and creating a music group with the InputModel pattern (compared with `11-del-list-item`)
 
 ### Purpose
-Until now the list pages could show and delete groups. This branch adds **one page that both edits an existing group and creates a new one** – `EditGroup`. The user can change the group's name, genre and established year, and add, edit and delete the group's **artists** and **albums** – and nothing is written to the database until the user presses **Save**. The page is built on the **InputModel pattern**: the whole editable state lives in the form and is posted back and forth, and the server only touches the database at the very end.
+Until now the list pages could show and delete groups. This branch adds **one page that both edits an existing group and creates a new one** – `EditGroup`. The user can change the group's name, genre and established year, and sees the group's **artists** and **albums** as simple read-only lists. Each list row has **Edit** and **Del** buttons that are deliberately empty placeholders – they are implemented in later exercises. Nothing is written to the database until the user presses **Save**, and Save only writes the group's own fields. The page is built on the **InputModel pattern**: the whole editable state lives in the form and is posted back and forth, and the server only touches the database at the very end.
 
 ### Differences at a glance
 
 | File | Previous branch | This branch |
 |---|---|---|
-| [Controllers/GroupController.cs](AppMvc/Controllers/GroupController.cs) | `ListOfGroups`, `DeleteGroup`, `SearchGroup`, `ViewGroup` | + **9 actions** for the edit page: `EditGroup(Guid? id)` (GET) and the POST actions `AddArtist`, `EditArtist`, `DeleteArtist`, `AddAlbum`, `EditAlbum`, `DeleteAlbum`, `Undo`, `Save`; + private helpers `SaveAlbums` / `SaveArtists` |
+| [Controllers/GroupController.cs](AppMvc/Controllers/GroupController.cs) | `ListOfGroups`, `DeleteGroup`, `SearchGroup`, `ViewGroup` | + **3 actions** for the edit page: `EditGroup(Guid? id)` (GET) and the POST actions `Undo`, `Save` |
 | [ViewModels/EditGroup.cs](AppMvc/ViewModels/EditGroup.cs) | – | **new** view model with the nested **InputModel** classes `MusicGroupIM`, `ArtistIM`, `AlbumIM` and the `StatusIM` enum |
 | [Views/Group/EditGroup.cshtml](AppMvc/Views/Group/EditGroup.cshtml) | – | **new** edit/create form |
 | [Views/Group/ListOfGroups.cshtml](AppMvc/Views/Group/ListOfGroups.cshtml) | *Del* button per row | + **New** button in the header and **Edit** button per row (links to `EditGroup`) |
 | [Views/Group/ViewGroup.cshtml](AppMvc/Views/Group/ViewGroup.cshtml) | read-only details | + an **edit icon** next to the heading (link to `EditGroup/<id>`) |
 
-The service and repository layers are unchanged – create, update and delete methods for music groups, albums and artists already existed. `SeidoHelpers.IsValidPartially(...)` and `PopulateSelectList<TEnum>()` (in `SeidoHelpers/`) are used here for the first time, and `select-list-items.js` and Bootstrap's collapse component do the client-side work.
+The service and repository layers are unchanged – create and update methods for music groups already existed. `SeidoHelpers.IsValidPartially(...)` and `PopulateSelectList<TEnum>()` (in `SeidoHelpers/`) are used here for the first time.
 
 ### The idea: the InputModel pattern
 
-A page that edits a *graph* of objects (a group with several artists and albums) has a problem: each user action – add an artist, rename an album, delete a row – should not hit the database, because the user may still press *Undo* or leave. The pattern used here solves this **without server-side session state**:
+A page that edits an object should not hit the database on every user action, because the user may still press *Undo* or leave. The pattern used here solves this **without server-side session state**:
 
-1. **InputModel classes** (`MusicGroupIM`, `ArtistIM`, `AlbumIM`) are small classes that hold *only* the editable properties of the real model, plus validation attributes and a `StatusIM` flag. They are what the form binds to.
-2. **Every input of the InputModel is in the form.** Values the user cannot edit directly (ids, status, current name/year of each artist and album) are written as **hidden fields** (`<input type="hidden" …>`). The comment in the code says it: *"EVERY property must be bound to an `<input>` tag in the `<form>`"*.
-3. **Every button posts the whole form.** The model binder rebuilds the entire InputModel from the posted fields, the action changes it **in memory** (adds a row, marks a row deleted, …) and renders the same view again with the changed model. The browser always holds the complete current state.
-4. **`Save`** is the only action that reads the flags and writes to the database; **`Undo`** discards the in-memory changes by re-reading the group from the database.
+1. **InputModel classes** (`MusicGroupIM`, `ArtistIM`, `AlbumIM`) are small classes that hold *only* the properties of the real model that the form binds to, plus validation attributes on the editable group fields.
+2. **Every input of the InputModel is in the form.** Values the user cannot edit directly (ids, and the artists' and albums' names/years) are written as **hidden fields** (`<input type="hidden" …>`). The comment in the code says it: *"EVERY property must be bound to an `<input>` tag in the `<form>`"*.
+3. **Every button posts the whole form.** The model binder rebuilds the entire InputModel from the posted fields, the action works on it and renders the same view again. The browser always holds the complete current state.
+4. **`Save`** is the only action that writes to the database; **`Undo`** discards the in-memory changes by re-reading the group from the database.
 
-#### The `StatusIM` flag – what will happen to an item at Save
+#### The `StatusIM` flag – create or edit
 ```csharp
-public enum StatusIM { Unknown, Unchanged, Inserted, Modified, Deleted }
+public enum StatusIM { Unknown, Unchanged, Inserted }
 ```
 | Status | Set by | At *Save* |
 |---|---|---|
-| `Unchanged` | the constructor that copies a database object into the InputModel | nothing |
-| `Inserted` | `AddArtist` / `AddAlbum` (and `EditGroup` without id for the group itself) | created in the database |
-| `Modified` | `EditArtist` / `EditAlbum` (only if the item was not `Inserted`) | updated in the database |
-| `Deleted` | `DeleteArtist` / `DeleteAlbum` | deleted from the database |
+| `Unchanged` | the constructor that copies a database object into the InputModel | the group is updated |
+| `Inserted` | `EditGroup` without id (a new group) | the group is created, then updated |
 
-Deleted rows are **kept in the list** and merely hidden in the page (`d-none`). That is deliberate: the posted lists are bound by index (`Artists[0]`, `Artists[1]` …), and model binding of lists needs the indexes to stay contiguous, so removing an element in the middle would shift or lose items.
+`StatusIM` exists only on `MusicGroupIM`. Artists and albums are display-only and carry no status.
 
 ### The view model – `ViewModels/EditGroup.cs`
 ```csharp
@@ -57,10 +55,9 @@ public class EditGroup
     public class ArtistIM { … }   public class AlbumIM { … }   public class MusicGroupIM { … }
 }
 ```
-- **`MusicGroupIM`** – `StatusIM`, `MusicGroupId`, `Name` (`[Required]`), `EstablishedYear` (`[YearUpToNow(1900)]` – 1900 up to the current year), `Genre` (`MusicGenre?`, `[Required]`), the lists `Albums` and `Artists`, and the two *"new item" input holders* `NewAlbum` / `NewArtist` (bound to the inline *New* forms). `Genre` is nullable + required on purpose: on a new group no genre is pre-selected and the user must make an active choice.
-- **`ArtistIM` / `AlbumIM`** – `StatusIM`, the id, the current values (`FirstName`, `LastName` / `AlbumName`, `ReleaseYear`) **and a second set of "edit" values** (`editFirstName`, `editLastName` / `editAlbumName`, `editReleaseYear`). The edit values are what the inline edit boxes are bound to; they only become the real values when the user confirms with the row's *Ok* button. This lets each row be edited and confirmed independently.
-- **Three constructors per class** express the data flows: a copy constructor `ArtistIM(ArtistIM)` (used when a *New* item is copied into the list), `ArtistIM(IArtist model)` (database → InputModel: status `Unchanged`, edit values = values) and the parameterless one (for the model binder).
-- **`UpdateModel(model)` / `CreateCUdto()`** – the way back: `UpdateModel` copies InputModel values onto a model read from the database (for update), `CreateCUdto()` makes a Create/Update DTO with `Id = null` (for insert).
+- **`MusicGroupIM`** – `StatusIM`, `MusicGroupId`, `Name` (`[Required]`), `EstablishedYear` (`[YearUpToNow(1900)]` – 1900 up to the current year), `Genre` (`MusicGenre?`, `[Required]`) and the lists `Albums` and `Artists`. `Genre` is nullable + required on purpose: on a new group no genre is pre-selected and the user must make an active choice.
+- **`ArtistIM` / `AlbumIM`** – only the id and the displayed values (`ArtistId`, `FirstName`, `LastName` / `AlbumId`, `AlbumName`, `ReleaseYear`), no validation and no status. They have a parameterless constructor (for the model binder) and a constructor from the database model (`ArtistIM(IArtist)`, `AlbumIM(IAlbum)`). They are filled from the group at GET and then only carried along in hidden fields.
+- **`UpdateModel(model)` / `CreateCUdto()`** on `MusicGroupIM` – the way back: `UpdateModel` copies InputModel values onto a model read from the database (for update), `CreateCUdto()` makes a Create DTO with `Id = null` (for insert).
 - **`GenreItems`** – the `<select>` options, generated from the `MusicGenre` enum by the extension method `PopulateSelectList<MusicGenre>()`. They are **not posted**, so the list is rebuilt in the property initializer every time the view model is instantiated (before every GET and POST).
 - **`ValidationResult`** – the list of error messages that the action fills when a *partial* validation fails (see below).
 - The view model is a plain class: it is an action parameter, so MVC binds its public properties from the form without `[BindProperty]`.
@@ -75,48 +72,27 @@ GET /Group/EditGroup/<guid>   or   /Group/EditGroup  (no id = create)
         └─ no id:      new MusicGroupIM { StatusIM = Inserted, Genre = null }            PageHeader = "Create a new a music group"
       → View(vm)   (no database writes)
 
-(2) Any button except Save / Undo      POST /Group/<AddArtist|EditArtist|DeleteArtist|AddAlbum|EditAlbum|DeleteAlbum>
-   whole form ─► model binder rebuilds EditGroup vm ─► action changes vm.MusicGroupInput in memory ─► View("EditGroup", vm)   (no database access)
-
-(3) Undo                               POST /Group/Undo
+(2) Undo                               POST /Group/Undo
    ReadMusicGroupAsync(vm.MusicGroupInput.MusicGroupId) → vm.MusicGroupInput = new MusicGroupIM(mg.Item); ModelState.Clear(); View
 
-(4) Save                               POST /Group/Save
-   validate group fields → (create group if Inserted) → SaveAlbums → SaveArtists → update the group → 302 redirect
+(3) Save                               POST /Group/Save
+   validate group fields → (create group if Inserted) → read the group → update the group's own fields → 302 redirect
 ```
-All POST actions carry `[HttpPost] [ValidateAntiForgeryToken]`; the form tag helper adds the token, and a POST without it is rejected with `400` (verified for every edit action).
+Both POST actions carry `[HttpPost] [ValidateAntiForgeryToken]`; the form tag helper adds the token, and a POST without it is rejected with `400`.
 
-### How the client side picks the row – `select-list-items.js`
-Each row's **Edit** and **Del** buttons carry `data-seido-selected-item-id="<artistId or albumId>"`. The page contains two placeholders, `<input type="hidden" name="artistId" data-seido-selected-item-id-target />` and `<input type="hidden" name="albumId" … />`. When a button is clicked, `select-list-items.js` copies its id into **all** target inputs; the form is then submitted by the button (*Del*) and the action receives the id as a parameter (`DeleteArtist(Guid artistId, EditGroup vm)`) – the same mechanism as the delete dialog in the list, here without a modal. For *Edit* the button has `type="button"`: it only toggles a Bootstrap **collapse** panel (`data-bs-toggle="collapse" data-bs-target="#collapseEditArtist_<id>"`) that contains the edit boxes and the row's *Ok* button; the id is copied at the same time, so the *Ok* (`EditArtist`) knows which row to confirm. The *New* buttons just toggle the collapse panels `#collapseAddArtist` / `#collapseAddAlbum`.
+### The artist and album lists
+Under the group fields the page shows two lists, *Artists* (name) and *Albums* (name, release year). Each row has an **Edit** and a **Del** button, both `type="button"` with no handler, so pressing them does nothing. They are placeholders for later exercises. The rows carry the artist/album values in hidden fields so that the lists survive a re-render after a failed validation on *Save*.
 
 ### The actions in detail
 
-**`EditGroup(Guid? id)` (GET)** – shown in flow (1). `Guid?` makes the id optional, which is what lets one action serve both *edit* and *create*: *New* in the list links to `/Group/EditGroup` (no id), *Edit* to `/Group/EditGroup/<guid>`.
-
-**`AddArtist` / `AddAlbum`**
-```csharp
-string[] keys = { "MusicGroupInput.NewArtist.FirstName", "MusicGroupInput.NewArtist.LastName" };
-if (!ModelState.IsValidPartially(out ModelValidationResult validationResult, keys))
-{ vm.ValidationResult = validationResult; return View("EditGroup", vm); }
-
-vm.MusicGroupInput.NewArtist.StatusIM = StatusIM.Inserted;
-vm.MusicGroupInput.NewArtist.ArtistId = Guid.NewGuid();                 // temporary id so the row can be edited/deleted in the form
-vm.MusicGroupInput.Artists.Add(new ArtistIM(vm.MusicGroupInput.NewArtist));
-vm.MusicGroupInput.NewArtist = new ArtistIM();                          // clear the input boxes
-return View("EditGroup", vm);
-```
-The new item gets a **temporary Guid**; the real id is created by the database layer at Save. The `NewArtist` holder is then cleared so the next artist can be typed.
-
-**`EditArtist` / `EditAlbum`** – finds the row by id, validates only that row's edit fields (`Artists[idx].editFirstName`, …), marks it `Modified` (unless it is `Inserted` – a new item stays `Inserted`) and copies the `edit…` values into the real values.
-
-**`DeleteArtist` / `DeleteAlbum`** – sets `StatusIM = Deleted`; the view renders the row with `d-none`.
+**`EditGroup(Guid? id)` (GET)** – shown in flow (1). `Guid?` makes the id optional, which is what lets one action serve both *edit* and *create*: *New* in the list links to `/Group/EditGroup` (no id), *Edit* to `/Group/EditGroup/<guid>`. A new group has empty artist and album lists.
 
 **`Undo`** – re-reads the group from the database and rebuilds the InputModel. **`ModelState.Clear()`** is essential here: MVC's tag helpers show the *posted* values (from ModelState) in preference to the model's values, so without clearing the page would still show the discarded edits.
 
 #### Partial validation – `IsValidPartially`
-The data annotations (`[Required]`, `[Range]`) are checked by the model binder for **the whole posted model, on every post**. On this page that means ModelState holds errors that are irrelevant to the button just pressed – for instance the empty *New artist* boxes are "invalid" while the user presses *Delete* or *Save*. `ModelState.IsValid` would therefore almost always be false. `IsValidPartially(out result, keys)` (in `SeidoHelpers/SeidoHelpers.cs`) filters the ModelState errors to the **keys named by the action** – the fields that belong to that button – and returns their messages in `ModelValidationResult`. Each action names its own keys: `AddArtist` → the new artist's fields, `EditAlbum` → `Albums[idx].editAlbumName` / `editReleaseYear`, `Save` → the group's name, year and genre. The view lists the messages in red alert boxes (server-side fallback) and each input has an `asp-validation-for` span for client-side jQuery validation (`_ValidationScriptsPartial` in the `script` section).
+The data annotations (`[Required]`, `[Range]`) are checked by the model binder for **the whole posted model, on every post**. `ModelState.IsValid` covers every bound property, not just the ones the pressed button cares about. `IsValidPartially(out result, keys)` (in `SeidoHelpers/SeidoHelpers.cs`) filters the ModelState errors to the **keys named by the action** and returns their messages in `ModelValidationResult`. `Save` names the group's name, year and genre. The view lists the messages in red alert boxes (server-side fallback) and each input has an `asp-validation-for` span for client-side jQuery validation (`_ValidationScriptsPartial` in the `script` section).
 
-Verified messages: *"You must provide a first name"* / *"…a last name"* (add or edit an artist), *"You must enter an album name"*, *"You must provide a year between 1900 and 2026"* (the upper limit is the current year), *"You must provide a group name"*, *"You must select a music genre"* (a new group saved without filling the form gives the name, genre and year messages).
+Verified messages: *"You must provide a year between 1900 and 2026"* (the upper limit is the current year), *"You must provide a group name"*, *"You must select a music genre"* (a new group saved without filling the form gives the name, genre and year messages).
 
 #### `Save`
 ```csharp
@@ -127,45 +103,27 @@ if (vm.MusicGroupInput.StatusIM == StatusIM.Inserted)                       // c
     var newMg = await _mg_service.CreateMusicGroupAsync(vm.MusicGroupInput.CreateCUdto());
     vm.MusicGroupInput.MusicGroupId = newMg.Item.MusicGroupId;              // the id is created by the database layer
 }
-await SaveAlbums(vm);                       // deletes → creates → updates
-var mg = await SaveArtists(vm);             // deletes → creates → updates; returns the freshly read group
+var mg = (await _mg_service.ReadMusicGroupAsync(vm.MusicGroupInput.MusicGroupId, false)).Item;
 mg = vm.MusicGroupInput.UpdateModel(mg);    // the group's own fields
 await _mg_service.UpdateMusicGroupAsync(new MusicGroupCUdto(mg));
 
 return Inserted ? RedirectToAction("ListOfGroups") : RedirectToAction("ViewGroup", new { id = vm.MusicGroupInput.MusicGroupId });
 ```
-- Order matters: **deleted** items are removed first, then **new** items are created (albums get `MusicGroupId`; artists get `MusicGroupsId = [group id]` – artists and groups are many-to-many), then **modified** items are updated from a **fresh read** of the group, and finally the group itself is updated.
+- Only the group's own fields are saved. Artists and albums are never touched.
 - A successful Save ends with a redirect (Post/Redirect/Get): after *creating*, to the list; after *editing*, to the group's detail page.
-- The database calls are separate service calls, each committed on its own – there is **no single transaction** around Save, so a failure half-way would leave a partly saved group.
 
-### Verified behaviour (against the running application)
-| Test | Result |
-|---|---|
-| Open edit for an existing group | 54 form fields, all items `Unchanged`, genre list *Blues/Jazz/Metal* + selected *Rock* + *Pick one* |
-| *Add artist* with empty names | 200, two validation messages; nothing added |
-| *Add artist* "Zed Testson" | new row with status `Inserted`, the *new* boxes cleared |
-| *Del* on that new row | status `Deleted`, row hidden |
-| *Edit artist* (first name → "Changed") | value changed, status `Modified`; an empty name gives *"You must provide a first name"* |
-| *Add album* with year 1899 or 2027 | both rejected: *"You must provide a year between 1900 and 2026"*; 1900 and 2026 (the current year) are accepted |
-| *Save* with name removed | *"You must provide a group name"*, nothing saved |
-| *Undo* | the group is reloaded from the database (2 artists again) |
-| Real edit: rename group, rename an artist, add an album → *Save* (run on the equivalent AppRazor page, same logic) | `302` to the detail page; all three changes visible; then reverted the same way – the group was back to its original state |
-| New group: open `/Group/EditGroup` → fill → *Save* | `302` to the list; database now has 1 unseeded group (removed again afterwards) |
-| Any edit POST without the antiforgery token | `400` |
-
-### Known limitations (found while testing)
-- **A new item that is added and then deleted before Save causes an error:** `DeleteArtist` / `DeleteAlbum` set `Deleted` even for an `Inserted` item, and `Save` then tries to delete the *temporary* Guid from the database → `ArgumentException` → HTTP **500** (verified; the request fails before any change is written). The fix is to *remove* such an item from the list instead of marking it `Deleted` (or to skip `Deleted` items whose original status was `Inserted`).
-- **Year validation (minor caveat):** valid years run from 1900 up to the current year, implemented by the attribute `[YearUpToNow(1900)]` (in `SeidoHelpers/SeidoHelpers.cs`) on the group's `EstablishedYear` and on both album year fields. Attribute arguments must be compile-time constants, so the attribute derives from `RangeAttribute` and passes `DateTime.Now.Year` to the base constructor; the error text is the template *"You must provide a year between {1} and {2}"*. Because it is still a `RangeAttribute`, the jQuery client-side validation works unchanged (the inputs get `data-val-range-min="1900"` and `data-val-range-max="2026"`). The upper limit is fixed when the attribute is first used, i.e. once per application start (a long-running site would pick up a new year at its next restart).
+### Known limitations
+- **Year validation (minor caveat):** valid years run from 1900 up to the current year, implemented by the attribute `[YearUpToNow(1900)]` (in `SeidoHelpers/SeidoHelpers.cs`) on the group's `EstablishedYear`. Attribute arguments must be compile-time constants, so the attribute derives from `RangeAttribute` and passes `DateTime.Now.Year` to the base constructor; the error text is the template *"You must provide a year between {1} and {2}"*. Because it is still a `RangeAttribute`, the jQuery client-side validation works unchanged (the inputs get `data-val-range-min="1900"` and `data-val-range-max="2026"`). The upper limit is fixed when the attribute is first used, i.e. once per application start (a long-running site would pick up a new year at its next restart).
 - **Created groups do not show up in the list:** a new group is saved as *unseeded* (`Seeded = false`), while the list only shows seeded groups (`UseSeeds = true`); it can be found by unchecking *Use seeded data* and searching, and is counted as "unseeded" in the data overview.
-- **Unknown ids:** `ReadMusicGroupAsync` throws for an id that does not exist (HTTP 500), and the `.First(a => a.ArtistId == artistId)` calls in the actions throw if a posted id is not in the posted list.
+- **Unknown ids:** `ReadMusicGroupAsync` throws for an id that does not exist (HTTP 500).
 - **No concurrency check and no authorization:** two users editing the same group overwrite each other (last Save wins), and anyone who can reach the page can edit.
 - The edit page has no *Cancel* link; leaving the page simply discards the in-memory changes.
 
 ### Trying it
 1. Open **Famous groups** and click **Edit** on a row (or the pencil icon on a group's detail page).
-2. Change the name, press **New** under *Artists*, enter a first and last name and press **Ok** – the artist appears in the list; **Edit** and **Del** work on each row. Do the same for albums.
+2. Change the name, genre or year. The artists and albums are listed, and their **Edit** and **Del** buttons do nothing yet.
 3. Press the **save** icon in the heading: you are returned to the group's detail page with the changes. Press the **undo** icon instead to discard the unsaved changes.
-4. Press **New** in the list header to create a group: fill name, genre and year, add artists/albums and press **save**.
+4. Press **New** in the list header to create a group: fill name, genre and year and press **save**.
 
 ---
 

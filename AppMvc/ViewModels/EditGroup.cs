@@ -26,117 +26,35 @@ namespace AppMvc.ViewModels
         //that are bound to the <form> tag
         //EVERY property must be bound to an <input> tag in the <form>
         //These classes are in center of ModelBinding and Validation
-        public enum StatusIM { Unknown, Unchanged, Inserted, Modified, Deleted }
+        public enum StatusIM { Unknown, Unchanged, Inserted }
+        //Artists and Albums are only listed, not editable
         public class ArtistIM
         {
-            public StatusIM StatusIM { get; set; }
-
             public Guid ArtistId { get; set; }
-
-            [Required(ErrorMessage = "You must provide a first name")]
             public string FirstName { get; set; }
-
-            [Required(ErrorMessage = "You must provide a last name")]
             public string LastName { get; set; }
 
-            //This is because I want to confirm modifications in PostEditAlbum
-            [Required(ErrorMessage = "You must provide a first name")]
-            public string editFirstName { get; set; }
-
-            [Required(ErrorMessage = "You must provide a last name")]
-            public string editLastName { get; set; }
-
             public ArtistIM() { }
-            public ArtistIM(ArtistIM original)
-            {
-                StatusIM = original.StatusIM;
-                ArtistId = original.ArtistId;
-                FirstName = original.FirstName;
-                LastName = original.LastName;
-
-                editFirstName = original.editFirstName;
-                editLastName = original.editLastName;
-            }
             public ArtistIM(IArtist model)
             {
-                StatusIM = StatusIM.Unchanged;
                 ArtistId = model.ArtistId;
-                FirstName = editFirstName = model.FirstName;
-                LastName = editLastName = model.LastName;
+                FirstName = model.FirstName;
+                LastName = model.LastName;
             }
-
-                        //to update the model in database
-            public IArtist UpdateModel(IArtist model)
-            {
-                model.ArtistId = this.ArtistId;
-                model.FirstName = this.FirstName;
-                model.LastName = this.LastName;
-                return model;
-            }
-
-            //to create new artist in the database
-            public ArtistCUdto CreateCUdto () => new ArtistCUdto(){
-
-                ArtistId = null,
-                FirstName = this.FirstName,
-                LastName = this.LastName
-            };
         }
         public class AlbumIM
         {
-            public StatusIM StatusIM { get; set; }
-
             public Guid AlbumId { get; set; }
-
-            [Required(ErrorMessage = "You must enter an album name")]
             public string AlbumName { get; set; }
-
-            [YearUpToNow(1900)]
             public int ReleaseYear { get; set; }
 
-
-            [Required(ErrorMessage = "You must enter an album name")]
-            public string editAlbumName { get; set; }
-
-            [YearUpToNow(1900)]
-            public int editReleaseYear { get; set; }
-
             public AlbumIM() { }
-            public AlbumIM(AlbumIM original)
-            {
-                StatusIM = original.StatusIM;
-                AlbumId = original.AlbumId;
-                AlbumName = original.AlbumName;
-                ReleaseYear = original.ReleaseYear;
-
-
-                editAlbumName = original.editAlbumName;
-                editReleaseYear = original.editReleaseYear;
-            }
             public AlbumIM(IAlbum model)
             {
-                StatusIM = StatusIM.Unchanged;
                 AlbumId = model.AlbumId;
-                AlbumName = editAlbumName = model.Name;
-                ReleaseYear = editReleaseYear = model.ReleaseYear;
+                AlbumName = model.Name;
+                ReleaseYear = model.ReleaseYear;
             }
-
-                        //to update the model in database
-            public IAlbum UpdateModel(IAlbum model)
-            {
-                model.AlbumId = this.AlbumId;
-                model.Name = this.AlbumName;
-                model.ReleaseYear = this.ReleaseYear;
-                return model;
-            }
-
-            //to create new album in the database
-            public AlbumCUdto CreateCUdto () => new AlbumCUdto(){
-
-                AlbumId = null,
-                Name = this.AlbumName,
-                ReleaseYear = this.ReleaseYear
-            };
         }
         public class MusicGroupIM
         {
@@ -188,12 +106,6 @@ namespace AppMvc.ViewModels
                 EstablishedYear = this.EstablishedYear,
                 Genre = this.Genre.Value
             };
-
-            //to allow a new album being specified and bound in the form
-            public AlbumIM NewAlbum { get; set; } = new AlbumIM();
-
-            //to allow a new album being specified and bound in the form
-            public ArtistIM NewArtist { get; set; } = new ArtistIM();
         }
         #endregion
     }
