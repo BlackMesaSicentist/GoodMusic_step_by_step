@@ -15,6 +15,8 @@ namespace AppRazor.Pages
         //Just like for WebApi
         readonly IMusicGroupsService _mg_service = null;
         readonly ILogger<EditGroupModel> _logger = null;
+        readonly IArtistsService _artistService = null;
+        readonly IAlbumsService _albumService = null;
 
         //InputModel (IM) is locally declared classes that contains ONLY the properties of the Model
         //that are bound to the <form> tag
@@ -32,6 +34,30 @@ namespace AppRazor.Pages
 
         //For Validation
         public ModelValidationResult ValidationResult { get; set; } = new ModelValidationResult(false, null, null);
+
+        public async Task<IActionResult> OnPostDeleteArtistAsync(Guid artistId)
+        {
+            await _artistService.DeleteArtistAsync(artistId);
+
+            await ReloadListsAsync();
+            return Page();
+        }
+
+        public async Task<IActionResult> OnPostDeleteAlbumAsync(Guid albumId)
+        {
+            await _albumService.DeleteAlbumAsync(albumId);
+
+            await ReloadListsAsync();
+            return Page();
+        }
+
+        private async Task ReloadListsAsync()
+        {
+            var mg = await _mg_service.ReadMusicGroupAsync(MusicGroupInput.MusicGroupId, false);
+            MusicGroupInput.Artists = mg.Item.Artists?.Select(a => new ArtistIM(a)).ToList() ?? new List<ArtistIM>();
+            MusicGroupInput.Albums = mg.Item.Albums?.Select(a => new AlbumIM(a)).ToList() ?? new List<AlbumIM>();
+        }
+
 
         #region HTTP Requests
         public async Task<IActionResult> OnGetAsync(Guid? id)
@@ -112,10 +138,12 @@ namespace AppRazor.Pages
 
         #region Constructors
         //Inject services just like in WebApi
-        public EditGroupModel(IMusicGroupsService mg_service, ILogger<EditGroupModel> logger)
+        public EditGroupModel(IMusicGroupsService mg_service, ILogger<EditGroupModel> logger, IAlbumsService albumsService, IArtistsService artistSerivce)
         {
             _mg_service = mg_service;
             _logger = logger;
+            _albumService = albumsService;
+            _artistService = artistSerivce;
         }
         #endregion
 
