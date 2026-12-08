@@ -1,0 +1,63 @@
+﻿@page
+@model EditArtistModel
+@{
+    ViewData["Title"] = "Edit artist";
+}
+<!-- Page edit-artist -->
+<div class="container px-4 py-4" id="edit-artist">
+    <form class="needs-validation" method="post" novalidate>
+        <h2 class="pb-2 border-bottom">
+            @(Model.IsNew ? "Create a new artist" : "Edit details of an artist")
+            <button class="btn btn-primary-outline" type="submit">
+                <svg class="bi text-body-secondary flex-shrink-0 me-3" width="1.75em" height="1.75em"><use xlink:href="#save" /></svg>
+            </button>
+            <a asp-page="/Members/EditGroup" asp-route-id="@Model.MusicGroupId" >
+                <svg class="bi text-body-secondary flex-shrink-0 me-3" width="1.75em" height="1.75em"><use xlink:href="#undo" /></svg>
+            </a>
+        </h2>
+
+        <div class="row row-cols-1 row-cols-lg-4 align-items-stretch g-4 py-5">
+            <div class="col-md-7 col-lg-10">
+                <!-- Server side validation errors, rough but just in case client side validation is not working or tampered with -->
+                @if (!ModelState.IsValid)
+                {
+                    <div class="row g-3">
+                        @foreach (var item in ModelState.Values.SelectMany(v => v.Errors))
+                        {
+                            <span class="alert alert-danger" role="alert">
+                                @item.ErrorMessage
+                            </span>
+                        }
+                    </div>
+                }
+
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label for="firstName" class="form-label">FirstName</label>
+                        <input type="text" class="form-control" id="firstName" asp-for="ArtistInput.FirstName">
+                        <span asp-validation-for="ArtistInput.FirstName" class="invalid-feedback"></span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label for="lastName" class="form-label">LastName</label>
+                        <input type="text" class="form-control" id="lastName" asp-for="ArtistInput.LastName">
+                        <span asp-validation-for="ArtistInput.LastName" class="invalid-feedback"></span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label for="birthDay" class="form-label">BirthDay</label>
+                        <input type="date" class="form-control" id="birthDate" asp-for="ArtistInput.BirthDay">
+                        <span asp-validation-for="ArtistInput.LastName" class="invalid-feedback"></span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </form>
+</div>
+
+@section script
+{
+    <!-- -->
+    <partial name="_ValidationScriptsPartial" />
+}

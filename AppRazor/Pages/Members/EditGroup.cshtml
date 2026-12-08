@@ -67,6 +67,10 @@
 
                 <div class="row g-1">
                     <h3 class="pb-2">Artists</h3>
+                    <a asp-page="/Members/EditArtist" class="btn btn-secondary btn-sm m-1"
+                       asp-route-musicGroupId="@Model.MusicGroupInput.MusicGroupId">
+                        New Artist
+                    </a>
 
                     <!-- This is where the id of the selected artist will be stored -->
                     <input type="hidden" name="artistId" data-seido-selected-item-id-target />
@@ -88,8 +92,11 @@
                             <div class="col-md-10 themed-grid-col">@Model.MusicGroupInput.Artists[k].FirstName @Model.MusicGroupInput.Artists[k].LastName</div>
                             <div class="col-md-2 themed-grid-col">
                                 <!-- Empty button, to be implemented in an exercise -->
-                                <button class="btn btn-secondary btn-sm m-1" type="button">Edit</button>
-
+                                <a asp-page="/Members/EditArtist" class="btn btn-secondary btn-sm m-1"
+                                    asp-route-musicGroupId="@Model.MusicGroupInput.MusicGroupId"
+                                    asp-route-artistId="@Model.MusicGroupInput.Artists[k].ArtistId">
+                                    Edit
+                                </a>
                                 <!-- Button to trigger modal confirmation, the modal is in the form tag below -->
                                 <button class="btn btn-danger btn-sm m-1" type="button"
                                         data-bs-toggle="modal" data-bs-target="#delArtistModal"
